@@ -1,0 +1,10 @@
+/*
+!/Dockerfile
+!/.dockerignore
+!/requirements.txt
+!/pipeline/
+!/server/
+!/web/
+**/__pycache__/
+**/*.pyc
+**/.env*

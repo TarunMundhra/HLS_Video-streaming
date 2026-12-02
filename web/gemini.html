@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gemini AI Video Studio | Progressive HLS Streaming</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5"></script>
+  <style>
+    :root {
+      --bg-dark: #070B14;
+      --card-bg: rgba(15, 23, 42, 0.78);
+      --card-border: rgba(255, 255, 255, 0.09);
+      --gemini-purple: #8B5CF6;
+      --gemini-cyan: #06B6D4;
+      --gemini-blue: #3B82F6;
+      --gemini-glow: rgba(139, 92, 246, 0.35);
+      --accent-green: #10B981;
+      --accent-amber: #F59E0B;
+      --text-main: #F8FAFC;
+      --text-dim: #94A3B8;
+      --font-sans: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(139, 92, 246, 0.18) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(6, 182, 212, 0.15) 0px, transparent 50%),
+        radial-gradient(at 50% 100%, rgba(59, 130, 246, 0.12) 0px, transparent 50%);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .container {
+      max-width: 1320px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 24px;
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+    }
+
+    .logo-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-badge {
+      background: linear-gradient(135deg, #8B5CF6, #3B82F6, #06B6D4);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.5px;
+      color: #FFF;
+      box-shadow: 0 0 25px var(--gemini-glow);
+    }
+
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .nav-link {
+      padding: 8px 16px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-dim);
+      border: 1px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .nav-link:hover {
+      color: #FFF;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .nav-link.active {
+      color: #FFF;
+      background: rgba(139, 92, 246, 0.15);
+      border-color: rgba(139, 92, 246, 0.4);
+    }
+
+    /* BYOK Key Panel */
+    .key-bar {
+      background: rgba(139, 92, 246, 0.08);
+      border: 1px solid rgba(139, 92, 246, 0.25);
+      border-radius: 14px;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .key-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .key-link {
+      color: var(--gemini-cyan);
+      text-decoration: underline;
+      font-size: 12px;
+      margin-left: 6px;
+      transition: color 0.2s;
+    }
+
+    .key-link:hover {
+      color: #FFF;
+    }
+
+    .key-pill {
+      background: #8B5CF6;
+      color: #FFF;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .key-desc {
+      font-size: 13px;
+      color: #E2E8F0;
+    }
+
+    .key-input-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      max-width: 460px;
+    }
+
+    .key-input {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      color: #FFF;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .key-input:focus {
+      border-color: var(--gemini-purple);
+      box-shadow: 0 0 10px var(--gemini-glow);
+    }
+
+    .btn-key-save {
+      background: #8B5CF6;
+      color: #FFF;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.2s;
+    }
+
+    .btn-key-save:hover {
+      background: #7C3AED;
+    }
+
+    /* Metrics Row */
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .metric-box {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .metric-box:hover {
+      border-color: rgba(139, 92, 246, 0.4);
+      transform: translateY(-2px);
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    .metric-value {
+      font-size: 22px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: #FFF;
+    }
+
+    .metric-value.highlight {
+      color: var(--gemini-cyan);
+      text-shadow: 0 0 12px rgba(6, 182, 212, 0.4);
+    }
+
+    /* Studio Layout */
+    .studio-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 1024px) {
+      .studio-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Video Player */
+    .player-wrapper {
+      position: relative;
+      width: 100%;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .player-overlay {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--gemini-cyan);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Studio Prompt Controls */
+    .prompt-area {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .prompt-textarea {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      color: #FFF;
+      padding: 12px 14px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      height: 75px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .prompt-textarea:focus {
+      border-color: var(--gemini-purple);
+      box-shadow: 0 0 12px var(--gemini-glow);
+    }
+
+    .preset-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preset-pill {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .preset-pill:hover {
+      background: rgba(139, 92, 246, 0.15);
+      border-color: var(--gemini-purple);
+      color: #FFF;
+    }
+
+    .studio-params {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .param-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .param-group label {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    .param-group select, .param-group input {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      color: #FFF;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .btn-generate {
+      background: linear-gradient(135deg, #8B5CF6, #3B82F6);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 24px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s;
+      box-shadow: 0 4px 20px var(--gemini-glow);
+    }
+
+    .btn-generate:hover {
+      background: linear-gradient(135deg, #7C3AED, #2563EB);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 25px rgba(139, 92, 246, 0.5);
+    }
+
+    .btn-generate:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Storyboard DAG Cards */
+    .storyboard {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 480px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .storyboard-card {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: all 0.3s ease;
+    }
+
+    .storyboard-card.active {
+      border-color: var(--gemini-purple);
+      background: rgba(139, 92, 246, 0.1);
+      box-shadow: 0 0 15px rgba(139, 92, 246, 0.2);
+    }
+
+    .storyboard-card.completed {
+      border-color: rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.06);
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card-badge-num {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .storyboard-card.active .card-badge-num {
+      background: var(--gemini-purple);
+      color: white;
+    }
+
+    .storyboard-card.completed .card-badge-num {
+      background: var(--accent-green);
+      color: white;
+    }
+
+    .scene-title-text {
+      font-size: 14px;
+      font-weight: 700;
+      color: #FFF;
+    }
+
+    .scene-motion-tag {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      background: rgba(6, 182, 212, 0.15);
+      color: var(--gemini-cyan);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .scene-desc {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.4;
+    }
+
+    .scene-narrative {
+      font-size: 12px;
+      font-style: italic;
+      color: #E2E8F0;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 6px 10px;
+      border-radius: 6px;
+      border-left: 3px solid var(--gemini-purple);
+    }
+
+    /* Event Console */
+    .console-panel {
+      background: #040711;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      height: 240px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .log-line {
+      display: flex;
+      gap: 8px;
+      line-height: 1.4;
+    }
+
+    .log-time { color: #64748B; user-select: none; }
+    .log-msg.info { color: #38BDF8; }
+    .log-msg.gemini { color: #C084FC; font-weight: 600; }
+    .log-msg.success { color: #4ADE80; }
+    .log-msg.warning { color: #FBBF24; }
+    .log-msg.error { color: #F87171; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="logo-group">
+        <div class="logo-badge">GEMINI AI STUDIO</div>
+        <div>
+          <div style="font-size: 18px; font-weight: 700;">Progressive AI Video Generation</div>
+          <div style="font-size: 12px; color: var(--text-dim);">Gemini Story Decomposition • Ken Burns 2.5D Motion • Dynamic HLS Delivery</div>
+        </div>
+      </div>
+      <div class="header-nav">
+        <a href="/" class="nav-link">Mock Engine</a>
+        <a href="/gemini" class="nav-link active">Gemini AI Studio</a>
+      </div>
+    </header>
+
+    <!-- BYOK Key Input Bar -->
+    <div class="key-bar">
+      <div class="key-info">
+        <span class="key-pill">BYOK</span>
+        <span class="key-desc">
+          Google Gemini API Key (Optional):
+          <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="key-link">Get a free key from Google AI Studio ↗</a>
+        </span>
+      </div>
+      <div class="key-input-wrapper">
+        <input type="password" id="geminiKeyInput" class="key-input" placeholder="AIzaSy... (stored locally in browser)">
+        <button id="saveKeyBtn" class="btn-key-save">Save Key</button>
+      </div>
+    </div>
+
+    <!-- Metrics Row -->
+    <div class="metrics-row">
+      <div class="metric-box">
+        <div class="metric-label">TIME TO FIRST FRAME (TTFF)</div>
+        <div class="metric-value highlight" id="metricTTFF">--</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">TOTAL GENERATION TIME</div>
+        <div class="metric-value" id="metricTotalTime">--</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">STREAMED SEGMENTS</div>
+        <div class="metric-value" id="metricSegments">0</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">PTS DISCONTINUITIES</div>
+        <div class="metric-value" id="metricDiscontinuities">0</div>
+      </div>
+    </div>
+
+    <!-- Studio Grid -->
+    <div class="studio-grid">
+      <!-- Left: Player & Generation Prompt -->
+      <div class="card">
+        <div class="card-title">
+          <span>Live HLS Player</span>
+          <span id="playerState" style="font-size:12px; font-family:var(--font-mono); color:var(--text-dim);">Ready</span>
+        </div>
+
+        <div class="player-wrapper">
+          <div class="player-overlay" id="overlayTag">
+            <span style="width:6px; height:6px; background:#8B5CF6; border-radius:50%;"></span>
+            <span id="overlayText">Awaiting Director Script</span>
+          </div>
+          <video id="videoPlayer" controls autoplay muted playsinline></video>
+        </div>
+
+        <!-- Creative Prompt Form -->
+        <div class="prompt-area">
+          <label style="font-size:12px; font-weight:600; color:var(--text-dim);">Creative Story Concept / Video Prompt</label>
+          <textarea id="promptInput" class="prompt-textarea" placeholder="Describe the story, universe, or cinematic vision...">Cyberpunk detective tracking rogue AI in rainy Neo-Tokyo, 2099</textarea>
+          
+          <div class="preset-pills">
+            <span class="preset-pill" onclick="setPreset('Cyberpunk detective tracking rogue AI in rainy Neo-Tokyo, 2099')">Cyberpunk Tokyo</span>
+            <span class="preset-pill" onclick="setPreset('Deep space expedition discovering bioluminescent alien crystalline planet')">Deep Space Crystal</span>
+            <span class="preset-pill" onclick="setPreset('Ancient sunken temple revealed by receding ocean tides at golden hour')">Lost Sunken Temple</span>
+            <span class="preset-pill" onclick="setPreset('Microscopic quantum robots building a neural synthetic matrix')">Quantum Matrix</span>
+          </div>
+        </div>
+
+        <div class="studio-params">
+          <div class="param-group">
+            <label>Visual Style</label>
+            <select id="styleSelect">
+              <option value="Cinematic Sci-Fi">Cinematic Sci-Fi</option>
+              <option value="Cyberpunk Neon">Cyberpunk Neon</option>
+              <option value="Anime Makoto Shinkai">Anime Aesthetic</option>
+              <option value="Photorealistic 8K">Photorealistic 8K</option>
+              <option value="Dark Fantasy Epic">Dark Fantasy</option>
+            </select>
+          </div>
+          <div class="param-group">
+            <label>Scene Count</label>
+            <input type="number" id="sceneCount" min="2" max="5" value="3">
+          </div>
+          <div class="param-group">
+            <label>Scene Duration (s)</label>
+            <input type="number" id="sceneDuration" min="2" max="8" value="4">
+          </div>
+        </div>
+
+        <button class="btn-generate" id="startBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          Direct & Stream with Gemini AI
+        </button>
+      </div>
+
+      <!-- Right: Storyboard DAG & Log Stream -->
+      <div class="card">
+        <div class="card-title">
+          <span>Gemini Storyboard DAG</span>
+          <span id="jobIdTag" style="font-size:12px; font-family:var(--font-mono);">No Active Job</span>
+        </div>
+
+        <div class="storyboard" id="storyboardContainer">
+          <div style="text-align:center; padding: 40px 20px; color:var(--text-dim); font-size:13px;">
+            Click "Direct & Stream with Gemini AI" to decompose the prompt into multi-scene storyboard cards and stream progressively.
+          </div>
+        </div>
+
+        <div class="card-title" style="margin-top: 8px;">
+          <span>Diagnostics & Event Log</span>
+          <button id="clearLogBtn" style="background:none; border:none; color:var(--text-dim); cursor:pointer; font-size:11px;">Clear</button>
+        </div>
+
+        <div class="console-panel" id="consolePanel">
+          <div class="log-line">
+            <span class="log-time">[00:00:00]</span>
+            <span class="log-msg info">Gemini AI Studio initialized. Telemetry and diagnostics online.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const geminiKeyInput = document.getElementById('geminiKeyInput');
+    const saveKeyBtn = document.getElementById('saveKeyBtn');
+    const promptInput = document.getElementById('promptInput');
+    const styleSelect = document.getElementById('styleSelect');
+    const sceneCountInput = document.getElementById('sceneCount');
+    const sceneDurationInput = document.getElementById('sceneDuration');
+    const startBtn = document.getElementById('startBtn');
+    const video = document.getElementById('videoPlayer');
+    const consolePanel = document.getElementById('consolePanel');
+    const metricTTFF = document.getElementById('metricTTFF');
+    const metricTotalTime = document.getElementById('metricTotalTime');
+    const metricSegments = document.getElementById('metricSegments');
+    const metricDiscontinuities = document.getElementById('metricDiscontinuities');
+    const playerState = document.getElementById('playerState');
+    const overlayText = document.getElementById('overlayText');
+    const jobIdTag = document.getElementById('jobIdTag');
+    const storyboardContainer = document.getElementById('storyboardContainer');
+    const clearLogBtn = document.getElementById('clearLogBtn');
+
+    // Load saved API Key from localStorage
+    const savedKey = localStorage.getItem('gemini_api_key') || '';
+    if (savedKey) {
+      geminiKeyInput.value = savedKey;
+    }
+
+    saveKeyBtn.onclick = () => {
+      const k = geminiKeyInput.value.trim();
+      if (k) {
+        localStorage.setItem('gemini_api_key', k);
+        log("Gemini API Key saved to browser localStorage.", "gemini");
+      } else {
+        localStorage.removeItem('gemini_api_key');
+        log("Gemini API Key cleared. Studio will use procedural AI director.", "info");
+      }
+    };
+
+    function setPreset(text) {
+      promptInput.value = text;
+    }
+
+    let hlsInstance = null;
+    let jobStartTime = null;
+    let firstFrameRecorded = false;
+    let eventSource = null;
+    let discontinuityCount = 0;
+
+    function log(msg, type = 'info') {
+      const now = new Date();
+      const timeStr = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
+      const div = document.createElement('div');
+      div.className = 'log-line';
+      div.innerHTML = `<span class="log-time">[${timeStr}]</span><span class="log-msg ${type}">${msg}</span>`;
+      consolePanel.appendChild(div);
+      consolePanel.scrollTop = consolePanel.scrollHeight;
+    }
+
+    clearLogBtn.onclick = () => {
+      consolePanel.innerHTML = '';
+      log("Log cleared.", "info");
+    };
+
+    function renderStoryboardCards(scenes) {
+      storyboardContainer.innerHTML = '';
+      scenes.forEach((s) => {
+        const card = document.createElement('div');
+        card.className = 'storyboard-card';
+        card.id = `story-card-${s.scene_num}`;
+        card.innerHTML = `
+          <div class="card-head">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="card-badge-num">${s.scene_num}</span>
+              <span class="scene-title-text">${s.title}</span>
+            </div>
+            <span class="scene-motion-tag">${s.camera_motion.toUpperCase().replace('_', ' ')}</span>
+          </div>
+          <div class="scene-desc">${s.visual_description}</div>
+          <div class="scene-narrative">"${s.narrative_subtitle}"</div>
+        `;
+        storyboardContainer.appendChild(card);
+      });
+    }
+
+    function updateStoryboardCard(sceneNum, status) {
+      const card = document.getElementById(`story-card-${sceneNum}`);
+      if (card) {
+        card.className = 'storyboard-card ' + status;
+      }
+    }
+
+    startBtn.onclick = async () => {
+      const prompt = promptInput.value.trim() || 'A futuristic AI odyssey';
+      const style = styleSelect.value;
+      const sceneCount = parseInt(sceneCountInput.value) || 3;
+      const sceneDuration = parseInt(sceneDurationInput.value) || 4;
+      const apiKey = geminiKeyInput.value.trim();
+
+      startBtn.disabled = true;
+      firstFrameRecorded = false;
+      discontinuityCount = 0;
+      metricTTFF.innerText = '--';
+      metricTotalTime.innerText = '--';
+      metricSegments.innerText = '0';
+      metricDiscontinuities.innerText = '0';
+      playerState.innerText = 'Directing...';
+      overlayText.innerText = 'Gemini Decomposing Script...';
+
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+      if (eventSource) {
+        eventSource.close();
+        eventSource = null;
+      }
+
+      jobStartTime = performance.now();
+      log(`Submitting prompt to Gemini: "${prompt}" [Style: ${style}, ${sceneCount} scenes]`, 'gemini');
+
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (apiKey) headers['X-Gemini-Key'] = apiKey;
+
+        const res = await fetch('/api/jobs', {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify({
+            mode: 'gemini',
+            prompt: prompt,
+            style: style,
+            scene_count: sceneCount,
+            scene_duration: sceneDuration,
+            delay_sec: 1.0,
+            gemini_api_key: apiKey || null
+          })
+        });
+
+        if (!res.ok) {
+          const errBody = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errBody}`);
+        }
+
+        const data = await res.json();
+        const jobId = data.job_id;
+        const streamUrl = data.stream_url;
+        const eventsUrl = data.events_url;
+
+        jobIdTag.innerText = jobId;
+        log(`Job ${jobId} registered. Connecting SSE telemetry stream...`, 'info');
+
+        connectSSE(eventsUrl);
+        attachHlsPlayer(streamUrl);
+
+      } catch (err) {
+        log(`Failed to initiate job: ${err.message}`, 'error');
+        startBtn.disabled = false;
+        playerState.innerText = 'Error';
+      }
+    };
+
+    function connectSSE(eventsUrl) {
+      log(`Opening SSE connection to ${eventsUrl}...`, 'info');
+      eventSource = new EventSource(eventsUrl);
+
+      eventSource.onopen = () => {
+        log("SSE connection established.", "success");
+      };
+
+      eventSource.onerror = (err) => {
+        log("SSE connection notice: connection closed or reconnecting.", "warning");
+      };
+
+      eventSource.addEventListener('connected', (e) => {
+        log("Telemetry stream actively broadcasting.", "info");
+      });
+
+      eventSource.addEventListener('gemini_script_generated', (e) => {
+        const payload = JSON.parse(e.data);
+        log(`Gemini decomposed script into ${payload.scenes.length} scenes.`, 'gemini');
+        renderStoryboardCards(payload.scenes);
+      });
+
+      eventSource.addEventListener('scene_started', (e) => {
+        const payload = JSON.parse(e.data);
+        log(`Generating Scene ${payload.scene_num}/${payload.total_scenes}: ${payload.title} (${payload.motion})`, 'info');
+        updateStoryboardCard(payload.scene_num, 'active');
+        overlayText.innerText = `Scene ${payload.scene_num}: ${payload.title}`;
+      });
+
+      eventSource.addEventListener('scene_rendered', (e) => {
+        const payload = JSON.parse(e.data);
+        log(`Scene ${payload.scene_num} clip rendered (${payload.mp4_path}). Slicing .ts segments...`, 'info');
+      });
+
+      eventSource.addEventListener('segment_sliced', (e) => {
+        const payload = JSON.parse(e.data);
+        metricSegments.innerText = payload.total_segments;
+        if (payload.discontinuity_inserted) {
+          discontinuityCount++;
+          metricDiscontinuities.innerText = discontinuityCount;
+          log(`Discontinuity tag injected for Scene ${payload.scene_num} boundary (#EXT-X-DISCONTINUITY)`, 'gemini');
+        }
+        updateStoryboardCard(payload.scene_num, 'completed');
+        log(`Playlist updated: +${payload.new_segments.length} chunk(s) [Total: ${payload.total_segments}]`, 'success');
+
+        // If player is still waiting or recovering from initial manifest load, trigger load now
+        if (hlsInstance && !firstFrameRecorded && playerState.innerText !== 'Manifest Ready' && !playerState.innerText.startsWith('Playing')) {
+          const streamUrl = `/stream/${payload.job_id}/index.m3u8`;
+          hlsInstance.loadSource(streamUrl);
+        }
+      });
+
+      eventSource.addEventListener('job_completed', (e) => {
+        const payload = JSON.parse(e.data);
+        const totalDuration = ((performance.now() - jobStartTime) / 1000).toFixed(2);
+        metricTotalTime.innerText = `${totalDuration}s`;
+        log(`Complete AI video generation finished in ${totalDuration}s (#EXT-X-ENDLIST appended).`, 'gemini');
+        startBtn.disabled = false;
+        eventSource.close();
+      });
+
+      eventSource.addEventListener('job_failed', (e) => {
+        const payload = JSON.parse(e.data);
+        log(`Generation failed: ${payload.error}`, 'error');
+        startBtn.disabled = false;
+        playerState.innerText = 'Failed';
+        eventSource.close();
+      });
+    }
+
+    function attachHlsPlayer(streamUrl) {
+      if (!Hls.isSupported()) {
+        log("Hls.js is not supported on this browser. Falling back to native video.", 'warning');
+        video.src = streamUrl;
+        return;
+      }
+
+      hlsInstance = new Hls({
+        liveSyncDurationCount: 1,
+        maxBufferLength: 20,
+        enableWorker: true,
+        lowLatencyMode: true,
+        backBufferLength: 60,
+        manifestLoadingTimeOut: 35000,
+        manifestLoadingMaxRetry: 15,
+        manifestLoadingRetryDelay: 1000,
+        levelLoadingTimeOut: 35000,
+        levelLoadingMaxRetry: 10,
+        fragLoadingTimeOut: 35000,
+        fragLoadingMaxRetry: 10
+      });
+
+      log(`Attaching Hls.js to ${streamUrl}...`, 'info');
+      hlsInstance.loadSource(streamUrl);
+      hlsInstance.attachMedia(video);
+
+      hlsInstance.on(Hls.Events.MANIFEST_PARSED, (evt, data) => {
+        log(`Manifest parsed: ${data.levels.length} quality level(s) found.`, 'success');
+        playerState.innerText = "Manifest Ready";
+        video.play().catch(() => log("Autoplay blocked, press play on the viewport controls.", "warning"));
+      });
+
+      hlsInstance.on(Hls.Events.FRAG_LOADED, (evt, data) => {
+        log(`Downloaded chunk: ${data.frag.relurl} (${data.frag.duration.toFixed(1)}s)`, 'info');
+      });
+
+      hlsInstance.on(Hls.Events.FRAG_CHANGED, (evt, data) => {
+        overlayText.innerText = `Playing: Seg #${data.frag.sn} (PTS: ${data.frag.start.toFixed(1)}s)`;
+      });
+
+      hlsInstance.on(Hls.Events.ERROR, (evt, data) => {
+        if (data.fatal) {
+          log(`HLS Notice: ${data.type} (${data.details}) - retrying automatically...`, 'warning');
+          switch (data.type) {
+            case Hls.ErrorTypes.NETWORK_ERROR:
+              setTimeout(() => {
+                if (hlsInstance) {
+                  hlsInstance.loadSource(streamUrl);
+                }
+              }, 1500);
+              break;
+            case Hls.ErrorTypes.MEDIA_ERROR:
+              hlsInstance.recoverMediaError();
+              break;
+            default:
+              setTimeout(() => {
+                if (hlsInstance) {
+                  hlsInstance.loadSource(streamUrl);
+                }
+              }, 2000);
+              break;
+          }
+        }
+      });
+
+      video.onplaying = () => {
+        if (!firstFrameRecorded && jobStartTime) {
+          const ttff = ((performance.now() - jobStartTime) / 1000).toFixed(2);
+          metricTTFF.innerText = `${ttff}s`;
+          firstFrameRecorded = true;
+          playerState.innerText = `Playing (TTFF: ${ttff}s)`;
+          log(`FIRST FRAME PLAYING IN ${ttff}s! Seamless playback while future scenes render in background.`, 'gemini');
+        }
+      };
+    }
+  </script>
+</body>
+</html>

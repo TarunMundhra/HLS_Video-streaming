@@ -1,0 +1,9 @@
+**/__pycache__/
+**/*.pyc
+**/.env*
+.pytest_cache/
+.rederive/
+data/
+firstframe-master/
+firstframe-master.zip
+test.mp4
